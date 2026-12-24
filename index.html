@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My-Christianity</title>
+  <style>
+    :root { --bg:#0d0f14; --card:#161a24; --text:#f3f4f6; --muted:#9aa3b2; --accent:#4f8cff; --border:#272d3d; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .wrap { max-width: 780px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 1.3rem; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, textarea, button { border-radius: 10px; border: 1px solid var(--border); padding: 10px 12px; font-size: 0.95rem; }
+    input, textarea { width: 100%; background: var(--card); color: var(--text); }
+    button { background: var(--accent); color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button.ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    button.danger { background: #c93b4b; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+    .q { font-weight: 700; margin-bottom: 8px; }
+    .a { color: #cbd5e1; white-space: pre-wrap; display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+    .card.open .a { display: block; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    #hostPanel { display: none; margin-bottom: 18px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>My-Christianity</h1>
+        <div class="muted" id="status">جاري التحميل...</div>
+      </div>
+      <div class="row">
+        <input id="search" placeholder="ابحث عن سؤال..." style="width:200px" />
+        <button class="ghost" id="hostBtn">دخول الهوست</button>
+      </div>
+    </header>
+
+    <section id="hostPanel" class="card">
+      <h3 style="margin-top:0">إضافة / تعديل سؤال</h3>
+      <input type="hidden" id="editId" />
+      <div style="margin-bottom:10px"><input id="qInput" placeholder="اكتب السؤال" /></div>
+      <div style="margin-bottom:10px"><textarea id="aInput" rows="3" placeholder="اكتب الإجابة"></textarea></div>
+      <div class="row">
+        <button id="saveBtn">حفظ</button>
+        <button class="ghost" id="cancelBtn">إلغاء</button>
+        <button class="ghost" id="logoutBtn">خروج</button>
+      </div>
+    </section>
+
+    <main id="list"></main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getFirestore, collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCO9uBoMp_eI6QlTqu9Vf4fObH28cbPrII",
+      authDomain: "my-christianity-989bf.firebaseapp.com",
+      projectId: "my-christianity-989bf",
+      storageBucket: "my-christianity-989bf.firebasestorage.app",
+      messagingSenderId: "155705985230",
+      appId: "1:155705985230:web:04c1c2838909293ec2e89f",
+      measurementId: "G-Y328ZJMD21"
+    };
+
+    // غيّر الكود ده لرمز سري خاص بيك قبل الرفع
+    const HOST_PIN = "1234";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const colRef = collection(db, "flashcards");
+
+    let isHost = false;
+    let items = [];
+
+    const listEl = document.getElementById("list");
+    const statusEl = document.getElementById("status");
+    const hostPanel = document.getElementById("hostPanel");
+    const searchEl = document.getElementById("search");
+    const editIdEl = document.getElementById("editId");
+    const qInput = document.getElementById("qInput");
+    const aInput = document.getElementById("aInput");
+
+    function render() {
+      const term = searchEl.value.trim().toLowerCase();
+      const filtered = items.filter(x =>
+        (x.q || "").toLowerCase().includes(term) || (x.a || "").toLowerCase().includes(term)
+      );
+      listEl.innerHTML = "";
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="card muted">لا توجد بطاقات بعد.</div>`;
+        return;
+      }
+      for (const item of filtered) {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <div class="q">${escapeHtml(item.q)}</div>
+          <div class="row">
+            <button class="ghost toggleBtn">إظهار الإجابة</button>
+            ${isHost ? `<button class="ghost editBtn">تعديل</button><button class="danger delBtn">حذف</button>` : ""}
+          </div>
+          <div class="a">${escapeHtml(item.a)}</div>
+        `;
+        div.querySelector(".toggleBtn").onclick = (e) => {
+          div.classList.toggle("open");
+          e.target.textContent = div.classList.contains("open") ? "إخفاء الإجابة" : "إظهار الإجابة";
+        };
+        if (isHost) {
+          div.querySelector(".editBtn").onclick = () => {
+            editIdEl.value = item.id;
+            qInput.value = item.q;
+            aInput.value = item.a;
+            hostPanel.style.display = "block";
+            qInput.focus();
+          };
+          div.querySelector(".delBtn").onclick = async () => {
+            if (confirm("حذف البطاقة؟")) await deleteDoc(doc(db, "flashcards", item.id));
+          };
+        }
+        listEl.appendChild(div);
+      }
+    }
+
+    function escapeHtml(str = "") {
+      return str.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    onSnapshot(query(colRef, orderBy("createdAt", "desc")), (snap) => {
+      items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      statusEl.textContent = `عدد البطاقات: ${items.length} — وضع القراءة للزوار`;
+      render();
+    }, (err) => {
+      statusEl.textContent = "تعذر تحميل البيانات: " + err.message;
+    });
+
+    document.getElementById("hostBtn").onclick = () => {
+      const pin = prompt("أدخل رمز الهوست:");
+      if (pin === HOST_PIN) {
+        isHost = true;
+        hostPanel.style.display = "block";
+        statusEl.textContent = "وضع الهوست مفعل";
+        render();
+      } else if (pin !== null) {
+        alert("الرمز غير صحيح");
+      }
+    };
+
+    document.getElementById("logoutBtn").onclick = () => {
+      isHost = false;
+      hostPanel.style.display = "none";
+      clearForm();
+      statusEl.textContent = `عدد البطاقات: ${items.length} — وضع القراءة للزوار`;
+      render();
+    };
+
+    document.getElementById("cancelBtn").onclick = clearForm;
+
+    function clearForm() {
+      editIdEl.value = "";
+      qInput.value = "";
+      aInput.value = "";
+    }
+
+    document.getElementById("saveBtn").onclick = async () => {
+      const q = qInput.value.trim();
+      const a = aInput.value.trim();
+      if (!q || !a) return alert("اكتب السؤال والإجابة");
+      try {
+        if (editIdEl.value) {
+          await updateDoc(doc(db, "flashcards", editIdEl.value), { q, a });
+        } else {
+          await addDoc(colRef, { q, a, createdAt: serverTimestamp() });
+        }
+        clearForm();
+      } catch (e) {
+        alert("فشل الحفظ (غالبًا الكتابة مقفولة في Firestore Rules): " + e.message);
+      }
+    };
+
+    searchEl.oninput = render;
+  </script>
+</body>
+</html>
