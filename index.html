@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My-Christianity</title>
+  <style>
+    :root {
+      --bg:#0d0f14; --card:#161a24; --text:#f3f4f6; --muted:#9aa3b2;
+      --accent:#4f8cff; --border:#272d3d; --ok:#22c55e; --warn:#f59e0b; --danger:#c93b4b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    h3 { margin-top: 0; font-size: 1.05rem; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, textarea, button { border-radius: 10px; border: 1px solid var(--border); padding: 10px 12px; font-size: 0.95rem; }
+    input, textarea { width: 100%; background: var(--card); color: var(--text); }
+    button { background: var(--accent); color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    button.danger { background: var(--danger); }
+    button.ok { background: #15803d; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+    .q { font-weight: 700; margin-bottom: 8px; }
+    .a { color: #cbd5e1; white-space: pre-wrap; display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+    .card.open .a { display: block; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; background: #1f2636; color: var(--muted); border: 1px solid var(--border); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .subcard { background: #11151e; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .notice { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: #121722; margin-bottom: 12px; font-size: 0.9rem; }
+    #hostPanel, #askPanel { display: none; margin-bottom: 18px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>My-Christianity</h1>
+        <div class="muted" id="status">جاري التحميل...</div>
+      </div>
+      <div class="row">
+        <input id="search" placeholder="ابحث عن سؤال..." style="width:190px" />
+        <button class="ghost" id="askToggleBtn">اسأل سؤال</button>
+        <button class="ghost" id="authBtn">دخول الهوست / جوجل</button>
+        <button class="ghost hidden" id="signOutBtn">خروج</button>
+      </div>
+    </header>
+
+    <!-- قسم إرسال سؤال للزوار -->
+    <section id="askPanel" class="card">
+      <h3>إرسال سؤال جديد</h3>
+      <div id="askAuthNotice" class="notice">
+        لازم تسجل دخول بحساب جوجل أولاً عشان تبعت سؤالك (وده عشان نمنع السبام والحظر يكون على الحساب).
+        <div style="margin-top:8px"><button id="googleLoginForAskBtn">تسجيل الدخول بجوجل</button></div>
+      </div>
+      <div id="askFormWrap" class="hidden">
+        <div class="muted" id="askUserInfo" style="margin-bottom:8px"></div>
+        <div style="margin-bottom:10px">
+          <textarea id="userQuestionInput" rows="3" maxlength="1000" placeholder="اكتب سؤالك بوضوح..."></textarea>
+        </div>
+        <div class="row">
+          <button id="sendQuestionBtn">إرسال السؤال</button>
+          <button class="ghost" id="closeAskBtn">إغلاق</button>
+        </div>
+      </div>
+      <div id="askFeedback" class="muted" style="margin-top:8px"></div>
+    </section>
+
+    <!-- لوحة الهوست (تظهر للأدمن فقط) -->
+    <section id="hostPanel" class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px">
+        <h3 style="margin:0">لوحة الهوست</h3>
+        <span class="badge" id="adminEmailBadge"></span>
+      </div>
+
+      <div class="tabs">
+        <button class="ghost tab active" data-tab="cardsTab">البطاقات</button>
+        <button class="ghost tab" data-tab="inboxTab">أسئلة الزوار (<span id="inboxCount">0</span>)</button>
+        <button class="ghost tab" data-tab="bannedTab">المحظورون (<span id="bannedCount">0</span>)</button>
+      </div>
+
+      <div id="cardsTab">
+        <input type="hidden" id="editId" />
+        <div style="margin-bottom:10px"><input id="qInput" placeholder="اكتب السؤال" /></div>
+        <div style="margin-bottom:10px"><textarea id="aInput" rows="3" placeholder="اكتب الإجابة"></textarea></div>
+        <div class="row">
+          <button id="saveBtn">حفظ البطاقة</button>
+          <button class="ghost" id="cancelBtn">إلغاء</button>
+        </div>
+      </div>
+
+      <div id="inboxTab" class="hidden">
+        <div id="inboxList" class="muted">لا توجد أسئلة واردة بعد.</div>
+      </div>
+
+      <div id="bannedTab" class="hidden">
+        <div class="row" style="margin-bottom:10px">
+          <input id="manualBanUid" placeholder="UID المستخدم (اختياري)" style="flex:1; min-width:180px" />
+          <input id="manualBanEmail" placeholder="إيميل المستخدم (للمرجع)" style="flex:1; min-width:180px" />
+          <button class="danger" id="manualBanBtn">حظر يدوي</button>
+        </div>
+        <div id="bannedList" class="muted">لا يوجد مستخدمون محظورون.</div>
+      </div>
+    </section>
+
+    <main id="list"></main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, onSnapshot, addDoc, updateDoc, deleteDoc,
+      doc, setDoc, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const ADMIN_EMAIL = "patrickmam66@gmail.com";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCO9uBoMp_eI6QlTqu9Vf4fObH28cbPrII",
+      authDomain: "my-christianity-989bf.firebaseapp.com",
+      projectId: "my-christianity-989bf",
+      storageBucket: "my-christianity-989bf.firebasestorage.app",
+      messagingSenderId: "155705985230",
+      appId: "1:155705985230:web:04c1c2838909293ec2e89f",
+      measurementId: "G-Y328ZJMD21"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    const flashcardsCol = collection(db, "flashcards");
+    const userQuestionsCol = collection(db, "user_questions");
+    const bannedUsersCol = collection(db, "banned_users");
+
+    let currentUser = null;
+    let isAdmin = false;
+    let items = [];
+    let inboxItems = [];
+    let bannedItems = [];
+    let unsubInbox = null;
+    let unsubBanned = null;
+
+    const listEl = document.getElementById("list");
+    const statusEl = document.getElementById("status");
+    const hostPanel = document.getElementById("hostPanel");
+    const askPanel = document.getElementById("askPanel");
+    const askAuthNotice = document.getElementById("askAuthNotice");
+    const askFormWrap = document.getElementById("askFormWrap");
+    const askUserInfo = document.getElementById("askUserInfo");
+    const askFeedback = document.getElementById("askFeedback");
+    const searchEl = document.getElementById("search");
+    const authBtn = document.getElementById("authBtn");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const editIdEl = document.getElementById("editId");
+    const qInput = document.getElementById("qInput");
+    const aInput = document.getElementById("aInput");
+
+    function escapeHtml(str = "") {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      }[m]));
+    }
+
+    function updateStatus() {
+      if (isAdmin) {
+        statusEl.textContent = `عدد البطاقات: ${items.length} — وضع الهوست (${currentUser.email})`;
+      } else if (currentUser) {
+        statusEl.textContent = `عدد البطاقات: ${items.length} — مسجل كـ ${currentUser.email}`;
+      } else {
+        statusEl.textContent = `عدد البطاقات: ${items.length} — وضع القراءة للزوار`;
+      }
+    }
+
+    function renderCards() {
+      const term = searchEl.value.trim().toLowerCase();
+      const filtered = items.filter(x =>
+        (x.q || "").toLowerCase().includes(term) || (x.a || "").toLowerCase().includes(term)
+      );
+      listEl.innerHTML = "";
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="card muted">لا توجد بطاقات بعد.</div>`;
+        return;
+      }
+      for (const item of filtered) {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <div class="q">${escapeHtml(item.q)}</div>
+          <div class="row">
+            <button class="ghost toggleBtn">إظهار الإجابة</button>
+            ${isAdmin ? `
+              <button class="ghost editBtn">تعديل</button>
+              <button class="danger delBtn">حذف</button>
+            ` : ""}
+          </div>
+          <div class="a">${escapeHtml(item.a)}</div>
+        `;
+        div.querySelector(".toggleBtn").onclick = (e) => {
+          div.classList.toggle("open");
+          e.target.textContent = div.classList.contains("open") ? "إخفاء الإجابة" : "إظهار الإجابة";
+        };
+        if (isAdmin) {
+          div.querySelector(".editBtn").onclick = () => {
+            switchTab("cardsTab");
+            editIdEl.value = item.id;
+            qInput.value = item.q || "";
+            aInput.value = item.a || "";
+            qInput.focus();
+          };
+          div.querySelector(".delBtn").onclick = async () => {
+            if (!confirm("حذف البطاقة؟")) return;
+            try {
+              await deleteDoc(doc(db, "flashcards", item.id));
+            } catch (e) {
+              alert("تعذر الحذف: " + e.message);
+            }
+          };
+        }
+        listEl.appendChild(div);
+      }
+    }
+
+    function renderInbox() {
+      const inboxList = document.getElementById("inboxList");
+      document.getElementById("inboxCount").textContent = inboxItems.length;
+      if (!inboxItems.length) {
+        inboxList.innerHTML = `<div class="muted">لا توجد أسئلة واردة بعد.</div>`;
+        return;
+      }
+      inboxList.innerHTML = "";
+      for (const item of inboxItems) {
+        const box = document.createElement("div");
+        box.className = "subcard";
+        box.innerHTML = `
+          <div class="q">${escapeHtml(item.question || "")}</div>
+          <div class="muted" style="margin-bottom:8px">
+            المرسل: ${escapeHtml(item.email || "غير معروف")} — UID: <code>${escapeHtml(item.uid || "")}</code>
+          </div>
+          <div class="row">
+            <button class="ok promoteBtn">تحويل لبطاقة</button>
+            <button class="danger banBtn">حظر المستخدم</button>
+            <button class="ghost delInboxBtn">حذف السؤال</button>
+          </div>
+        `;
+        box.querySelector(".promoteBtn").onclick = () => {
+          switchTab("cardsTab");
+          editIdEl.value = "";
+          qInput.value = item.question || "";
+          aInput.value = "";
+          qInput.focus();
+        };
+        box.querySelector(".banBtn").onclick = async () => {
+          if (!item.uid) return alert("لا يوجد UID لهذا المستخدم");
+          if (!confirm(`حظر ${item.email || item.uid} من إرسال الأسئلة؟`)) return;
+          try {
+            await setDoc(doc(db, "banned_users", item.uid), {
+              uid: item.uid,
+              email: item.email || "",
+              reason: "مخالفة / سؤال غير جاد",
+              bannedAt: serverTimestamp()
+            });
+            alert("تم حظر الحساب بنجاح.");
+          } catch (e) {
+            alert("فشل الحظر: " + e.message);
+          }
+        };
+        box.querySelector(".delInboxBtn").onclick = async () => {
+          if (!confirm("حذف هذا السؤال الوارد؟")) return;
+          try {
+            await deleteDoc(doc(db, "user_questions", item.id));
+          } catch (e) {
+            alert("تعذر الحذف: " + e.message);
+          }
+        };
+        inboxList.appendChild(box);
+      }
+    }
+
+    function renderBanned() {
+      const bannedList = document.getElementById("bannedList");
+      document.getElementById("bannedCount").textContent = bannedItems.length;
+      if (!bannedItems.length) {
+        bannedList.innerHTML = `<div class="muted">لا يوجد مستخدمون محظورون.</div>`;
+        return;
+      }
+      bannedList.innerHTML = "";
+      for (const b of bannedItems) {
+        const box = document.createElement("div");
+        box.className = "subcard";
+        box.innerHTML = `
+          <div><strong>${escapeHtml(b.email || "بدون إيميل")}</strong></div>
+          <div class="muted" style="margin-bottom:8px">UID: <code>${escapeHtml(b.id)}</code></div>
+          <button class="ghost unbanBtn">فك الحظر</button>
+        `;
+        box.querySelector(".unbanBtn").onclick = async () => {
+          if (!confirm("فك الحظر عن هذا الحساب؟")) return;
+          try {
+            await deleteDoc(doc(db, "banned_users", b.id));
+          } catch (e) {
+            alert("تعذر فك الحظر: " + e.message);
+          }
+        };
+        bannedList.appendChild(box);
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabId);
+      });
+      ["cardsTab", "inboxTab", "bannedTab"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== tabId);
+      });
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.onclick = () => switchTab(btn.dataset.tab);
+    });
+
+    function syncAskPanel() {
+      if (currentUser) {
+        askAuthNotice.classList.add("hidden");
+        askFormWrap.classList.remove("hidden");
+        askUserInfo.textContent = `سيتم الإرسال بحساب: ${currentUser.email}`;
+      } else {
+        askAuthNotice.classList.remove("hidden");
+        askFormWrap.classList.add("hidden");
+      }
+    }
+
+    async function signInGoogle() {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        alert("تعذر تسجيل الدخول بجوجل: " + e.message);
+      }
+    }
+
+    authBtn.onclick = signInGoogle;
+    document.getElementById("googleLoginForAskBtn").onclick = signInGoogle;
+
+    signOutBtn.onclick = async () => {
+      await signOut(auth);
+    };
+
+    document.getElementById("askToggleBtn").onclick = () => {
+      const willOpen = askPanel.style.display !== "block";
+      askPanel.style.display = willOpen ? "block" : "none";
+      askFeedback.textContent = "";
+      syncAskPanel();
+    };
+    document.getElementById("closeAskBtn").onclick = () => {
+      askPanel.style.display = "none";
+    };
+
+    document.getElementById("sendQuestionBtn").onclick = async () => {
+      if (!currentUser) return signInGoogle();
+      const text = document.getElementById("userQuestionInput").value.trim();
+      if (!text) return alert("اكتب سؤالك أولاً");
+      const btn = document.getElementById("sendQuestionBtn");
+      btn.disabled = true;
+      askFeedback.textContent = "جاري الإرسال...";
+      try {
+        await addDoc(userQuestionsCol, {
+          question: text,
+          uid: currentUser.uid,
+          email: currentUser.email || "",
+          displayName: currentUser.displayName || "",
+          status: "pending",
+          createdAt: serverTimestamp()
+        });
+        document.getElementById("userQuestionInput").value = "";
+        askFeedback.textContent = "تم إرسال سؤالك بنجاح وسيراجعه الهوست.";
+      } catch (e) {
+        if (e.code === "permission-denied") {
+          askFeedback.textContent = "تعذر الإرسال: هذا الحساب محظور أو غير مسموح له بالإرسال.";
+        } else {
+          askFeedback.textContent = "فشل الإرسال: " + e.message;
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    function clearForm() {
+      editIdEl.value = "";
+      qInput.value = "";
+      aInput.value = "";
+    }
+    document.getElementById("cancelBtn").onclick = clearForm;
+
+    document.getElementById("saveBtn").onclick = async () => {
+      if (!isAdmin) return alert("مسموح للأدمن فقط.");
+      const q = qInput.value.trim();
+      const a = aInput.value.trim();
+      if (!q || !a) return alert("اكتب السؤال والإجابة");
+      try {
+        if (editIdEl.value) {
+          await updateDoc(doc(db, "flashcards", editIdEl.value), { q, a });
+        } else {
+          await addDoc(flashcardsCol, { q, a, createdAt: serverTimestamp() });
+        }
+        clearForm();
+      } catch (e) {
+        alert("فشل الحفظ: " + e.message);
+      }
+    };
+
+    document.getElementById("manualBanBtn").onclick = async () => {
+      if (!isAdmin) return alert("مسموح للأدمن فقط.");
+      const uid = document.getElementById("manualBanUid").value.trim();
+      const email = document.getElementById("manualBanEmail").value.trim();
+      if (!uid) return alert("اكتب الـ UID الخاص بالحساب المراد حظره");
+      try {
+        await setDoc(doc(db, "banned_users", uid), {
+          uid,
+          email,
+          reason: "حظر يدوي من الهوست",
+          bannedAt: serverTimestamp()
+        });
+        document.getElementById("manualBanUid").value = "";
+        document.getElementById("manualBanEmail").value = "";
+        alert("تمت الإضافة لقائمة المحظورين.");
+      } catch (e) {
+        alert("فشل الحظر: " + e.message);
+      }
+    };
+
+    onSnapshot(query(flashcardsCol, orderBy("createdAt", "desc")), (snap) => {
+      items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      updateStatus();
+      renderCards();
+    }, (err) => {
+      statusEl.textContent = "تعذر تحميل البيانات: " + err.message;
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      isAdmin = Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+
+      if (unsubInbox) { unsubInbox(); unsubInbox = null; }
+      if (unsubBanned) { unsubBanned(); unsubBanned = null; }
+
+      if (user) {
+        authBtn.classList.add("hidden");
+        signOutBtn.classList.remove("hidden");
+      } else {
+        authBtn.classList.remove("hidden");
+        signOutBtn.classList.add("hidden");
+      }
+
+      if (isAdmin) {
+        hostPanel.style.display = "block";
+        document.getElementById("adminEmailBadge").textContent = user.email;
+
+        unsubInbox = onSnapshot(query(userQuestionsCol, orderBy("createdAt", "desc")), (snap) => {
+          inboxItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderInbox();
+        }, (err) => {
+          document.getElementById("inboxList").textContent = "خطأ في تحميل الأسئلة: " + err.message;
+        });
+
+        unsubBanned = onSnapshot(bannedUsersCol, (snap) => {
+          bannedItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderBanned();
+        }, (err) => {
+          document.getElementById("bannedList").textContent = "خطأ في تحميل المحظورين: " + err.message;
+        });
+      } else {
+        hostPanel.style.display = "none";
+        inboxItems = [];
+        bannedItems = [];
+        renderInbox();
+        renderBanned();
+      }
+
+      syncAskPanel();
+      updateStatus();
+      renderCards();
+    });
+
+    searchEl.oninput = renderCards;
+  </script>
+</body>
+</html>
